@@ -30,6 +30,7 @@ from typing import Optional
 import psutil
 import pytest
 from volttrontesting import providers
+from volttrontesting.fixtures.params import platform_params    # noqa: F401  re-exported
 
 # is_web_available
 from volttrontesting.fixtures.cert_fixtures import certs_profile_1
@@ -46,30 +47,6 @@ from volttrontesting.utils import (
 
 
 PRINT_LOG_ON_SHUTDOWN = False
-
-
-def platform_params() -> list:
-    """Fixture parameters for real platforms: one per selected message bus, with the environment's auth module.
-
-    Buses come from ``providers.selected_buses()`` (``VOLTTRON_TEST_MESSAGEBUS``, else every available bus); the auth
-    module is the one installed (``providers.selected_auth()``), because the platform uses whichever is installed. A
-    pair the auth module does not support is skipped, and an environment with no bus or no auth module yields one
-    skipped parameter that says why. Ids read ``<bus>-<auth>``, for example ``zmq-libauth``.
-    """
-    try:
-        buses = providers.selected_buses()
-        auth = providers.selected_auth()
-    except providers.ProviderError as e:
-        return [pytest.param(None, id="no-platform", marks=pytest.mark.skip(reason=str(e)))]
-    if not buses:
-        return [pytest.param(None, id="no-bus", marks=pytest.mark.skip(
-            reason=f"no message bus available; registered: {', '.join(providers.registered('bus'))}"))]
-    params = []
-    for bus in buses:
-        marks = () if providers.auth_supports(auth, bus) else \
-            pytest.mark.skip(reason=f"auth module {auth!r} does not support message bus {bus!r}")
-        params.append(pytest.param(dict(messagebus=bus, ssl_auth=True), id=f"{bus}-{auth}", marks=marks))
-    return params
 
 
 def print_log(volttron_home):
