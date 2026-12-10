@@ -85,7 +85,7 @@ from volttron.utils.commands import is_volttron_running, wait_for_volttron_start
 from volttron.utils.context import ClientContext as cc
 
 #from volttron.client.vip.agent.connection import Connection
-from volttrontesting.adapters import NO_AUTH, AdapterError, adapter_class, auth_supports, selected_auth
+from volttrontesting.providers import NO_AUTH, ProviderError, provider_class, auth_supports, selected_auth
 from volttrontesting.platform_cli import PlatformCLI
 from volttrontesting.utils import (
     get_hostname_and_random_port,
@@ -312,10 +312,10 @@ class PlatformWrapper:
         Creates a temporary VOLTTRON_HOME directory with a packaged directory
         for agents that are built.
 
-        :param messagebus: a bus with a registered adapter (``volttrontesting.adapters.available('bus')``; ``zmq`` by
-            default), or ``mock`` for the in-process TestServer. An unavailable bus raises ``AdapterError``.
+        :param messagebus: a bus with a registered provider (``volttrontesting.providers.available('bus')``; ``zmq`` by
+            default), or ``mock`` for the in-process TestServer. An unavailable bus raises ``ProviderError``.
         :param ssl_auth: enable the platform's authentication and authorization (``auth-enabled``), with the
-            environment's auth module (``volttrontesting.adapters.selected_auth()``)
+            environment's auth module (``volttrontesting.providers.selected_auth()``)
         """
 
         # This is hopefully going to keep us from attempting to shutdown
@@ -334,15 +334,15 @@ class PlatformWrapper:
         self._built_agents = []
         # The bus-specific steps of building agents in this process (credentials, agent core); None in mock mode.
         # Found by name through the volttrontesting.message_buses entry points, see volttrontesting.buses.
-        self.bus = None if self.messagebus == 'mock' else adapter_class("bus", self.messagebus)()
-        # The authorization steps; the 'none' adapter when auth is disabled. The platform uses whichever auth module
-        # is installed, so with auth enabled this is the environment's one auth module (adapters.selected_auth).
+        self.bus = None if self.messagebus == 'mock' else provider_class("bus", self.messagebus)()
+        # The authorization steps; the 'none' provider when auth is disabled. The platform uses whichever auth module
+        # is installed, so with auth enabled this is the environment's one auth module (providers.selected_auth).
         if self.messagebus == 'mock':
             self.auth = None
         else:
-            self.auth = adapter_class("auth", selected_auth() if ssl_auth else NO_AUTH)()
+            self.auth = provider_class("auth", selected_auth() if ssl_auth else NO_AUTH)()
             if not auth_supports(self.auth.name, self.messagebus):
-                raise AdapterError(f"auth module {self.auth.name!r} does not support message bus {self.messagebus!r}")
+                raise ProviderError(f"auth module {self.auth.name!r} does not support message bus {self.messagebus!r}")
 
         self.volttron_home = create_volttron_home()
 
@@ -510,7 +510,7 @@ class PlatformWrapper:
         print('{}: {}'.format(self.volttron_home, message))
 
     def _write_agent_credentials(self, identity: str, admin: bool = False):
-        """Write credentials (the bus adapter) and authz (the auth adapter) for *identity* directly to disk.
+        """Write credentials (the bus provider) and authz (the auth provider) for *identity* directly to disk.
 
         This is the bootstrap path used when no dynamic_agent is connected (pre-registering before the server starts,
         or building the first agent), and the only path when auth is disabled. Existing credentials are reused.
@@ -732,7 +732,7 @@ class PlatformWrapper:
     def add_capabilities(self, publickey, capabilities):
         """Capabilities are authz roles on the modular platform; ``auth.json`` and ``AuthFile`` no longer exist.
         Grant RPC capabilities with ``self.cli.grant(identity, *capabilities)``, which goes through the auth
-        adapter."""
+        provider."""
         raise NotImplementedError(
             "PlatformWrapper.add_capabilities: use wrapper.cli.grant(identity, *rpc_capabilities) on the modular platform")
 

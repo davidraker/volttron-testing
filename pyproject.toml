@@ -24,7 +24,7 @@ pytest = ">=7.0"
 # mock is built-in for Python 3.3+ as unittest.mock
 volttron-core = ">=2.0.0rc16"
 # The message bus and the auth module a test runs with are the user's choice, installed as extras (zmq, libauth) or
-# as the bus's or auth module's own distribution with an adapter of its own; see docs/source/adapters.rst.
+# as the bus's or auth module's own distribution with a provider of its own; see docs/source/providers.rst.
 volttron-lib-zmq = { version = ">=2.0.0rc12", optional = true }
 volttron-lib-auth = { version = ">=2.0.0rc6", optional = true }
 python-dateutil = "^2.8.2"

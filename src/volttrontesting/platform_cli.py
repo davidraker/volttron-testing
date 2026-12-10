@@ -120,24 +120,24 @@ class PlatformCLI:
                 auth: bool = True) -> list[str]:
         """What the running environment lacks for a platform (and, if asked, ``vctl driver`` or the web service).
 
-        The message bus is ``message_bus`` if given, else any bus with an available adapter
-        (:mod:`volttrontesting.adapters`); with ``auth``, the platform also needs its one auth module.
+        The message bus is ``message_bus`` if given, else any bus with an available provider
+        (:mod:`volttrontesting.providers`); with ``auth``, the platform also needs its one auth module.
         """
-        from volttrontesting import adapters
+        from volttrontesting import providers
         bin = Path(sys.executable).parent
         missing = [exe for exe in ("volttron", "vctl") if not (bin / exe).exists()]
         if message_bus is not None:
             try:
-                adapters.adapter_class("bus", message_bus)
-            except adapters.AdapterError as e:
+                providers.provider_class("bus", message_bus)
+            except providers.ProviderError as e:
                 missing.append(f"message bus {message_bus!r}: {e}")
-        elif not adapters.available("bus"):
-            buses = ", ".join(f"{n} ({', '.join(adapters.distributions('bus', n))})" for n in adapters.registered("bus"))
+        elif not providers.available("bus"):
+            buses = ", ".join(f"{n} ({', '.join(providers.distributions('bus', n))})" for n in providers.registered("bus"))
             missing.append(f"a message bus (registered: {buses})")
         if auth:
             try:
-                adapters.selected_auth()
-            except adapters.AdapterError as e:
+                providers.selected_auth()
+            except providers.ProviderError as e:
                 missing.append(f"an auth module: {e}")
         if driver and importlib.util.find_spec("volttron.plugins.vctl.driver") is None:
             missing.append("the Platform Driver (for the vctl driver plugin)")
@@ -336,11 +336,11 @@ class PlatformCLI:
         self.vctl("config", "store", identity, name, str(path), *(["--csv"] if csv else []))
 
     def grant(self, identity: str, *rpc_capabilities: str) -> None:
-        """Add RPC capabilities to an agent's authorization, through the environment's auth adapter (for lib-auth,
+        """Add RPC capabilities to an agent's authorization, through the environment's auth provider (for lib-auth,
         ``vctl authz add agent``). Does nothing on a platform with auth disabled."""
-        from volttrontesting import adapters
-        name = adapters.selected_auth() if self.auth_enabled else adapters.NO_AUTH
-        adapters.adapter_class("auth", name)().grant(self, identity, rpc_capabilities)
+        from volttrontesting import providers
+        name = providers.selected_auth() if self.auth_enabled else providers.NO_AUTH
+        providers.provider_class("auth", name)().grant(self, identity, rpc_capabilities)
 
     def add_web_user(self, username: str, password: str, groups: Iterable[str] = ("admin", "vui")) -> None:
         self.python("from volttron.services.web.user_manager import add_web_user; "

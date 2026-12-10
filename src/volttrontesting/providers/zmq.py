@@ -21,24 +21,24 @@
 #
 # ===----------------------------------------------------------------------===
 # }}}
-"""The zmq message bus adapter (volttron-lib-zmq).
+"""The zmq message bus provider (volttron-lib-zmq).
 
 It lives in volttron-testing, not in volttron-lib-zmq, because volttron-testing's own CI tests the wrapper on zmq: if
-lib-zmq owned the adapter, a change to the adapter interface would break volttron-testing's tests until lib-zmq
+lib-zmq owned the provider, a change to the provider interface would break volttron-testing's tests until lib-zmq
 released, and that release would need the new volttron-testing to test against. See
-``docs/source/adapters.rst``.
+``docs/source/providers.rst``.
 
-lib-zmq is imported inside the methods, so registering and listing this adapter works without lib-zmq installed.
+lib-zmq is imported inside the methods, so registering and listing this provider works without lib-zmq installed.
 """
 from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
 
-from volttrontesting.adapters import API_VERSION
+from volttrontesting.providers import API_VERSION
 
 
-class ZmqAdapter:
+class ZmqProvider:
     api_version = API_VERSION
     name = "zmq"
     distributions = ("volttron-lib-zmq", )
@@ -77,7 +77,7 @@ class ZmqAdapter:
         ``Agent.__init__`` asks ``get_core_builder()`` for the process-wide cached builder. Once a mock-mode test has
         imported ``volttrontesting.mock_core_builder`` the registry holds two builders, and an unnamed lookup either
         cannot choose or hands a real agent a ``MockConnection``. The cache also wins over an explicit name, so a
-        builder left in it by one test is what every later agent gets, real or mock (volttron-core#361). The adapter
+        builder left in it by one test is what every later agent gets, real or mock (volttron-core#361). The provider
         therefore installs its own builder only for the duration of the block and restores the previous cache; all
         of a platform's agents share that one builder.
 

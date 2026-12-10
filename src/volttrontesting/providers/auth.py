@@ -21,21 +21,21 @@
 #
 # ===----------------------------------------------------------------------===
 # }}}
-"""The lib-auth adapter (volttron-lib-auth), and the ``none`` adapter for platforms with auth disabled.
+"""The lib-auth provider (volttron-lib-auth), and the ``none`` provider for platforms with auth disabled.
 
-The lib-auth adapter lives in volttron-testing for the same reason as the zmq adapter: volttron-testing's own CI runs
-with lib-auth, so if lib-auth owned the adapter, an interface change would break volttron-testing's tests until
-lib-auth released. See ``docs/source/adapters.rst``. lib-auth is imported inside the methods.
+The lib-auth provider lives in volttron-testing for the same reason as the zmq provider: volttron-testing's own CI runs
+with lib-auth, so if lib-auth owned the provider, an interface change would break volttron-testing's tests until
+lib-auth released. See ``docs/source/providers.rst``. lib-auth is imported inside the methods.
 """
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Sequence
 
-from volttrontesting.adapters import API_VERSION, NO_AUTH
+from volttrontesting.providers import API_VERSION, NO_AUTH
 
 
-class LibAuthAdapter:
+class LibAuthProvider:
     api_version = API_VERSION
     name = "libauth"
     distributions = ("volttron-lib-auth", )
@@ -67,7 +67,7 @@ class LibAuthAdapter:
         platform.vctl("authz", "add", "agent", identity, "--rpc-capabilities", *rpc_capabilities)
 
 
-class NoAuthAdapter:
+class NoAuthProvider:
     """Platforms with ``auth-enabled = False``: nothing to register, every agent may do everything."""
     api_version = API_VERSION
     name = NO_AUTH

@@ -21,22 +21,22 @@
 #
 # ===----------------------------------------------------------------------===
 # }}}
-"""Adapters: what a white-box test needs from a message bus or an auth module that ``vctl`` cannot provide.
+"""Providers: what a white-box test needs from a message bus or an auth module that ``vctl`` cannot provide.
 
 A platform runs on one message bus, chosen per platform by the config's ``messagebus`` key, and with one auth module,
 whichever is installed (the platform has no setting that picks one, and two cannot be installed together because
 both would register the ``platform.auth`` service). ``PlatformCLI`` needs nothing from either beyond the config,
-except :meth:`AuthAdapter.grant`. ``PlatformWrapper`` builds agents in the test process, and for that it creates
+except :meth:`AuthProvider.grant`. ``PlatformWrapper`` builds agents in the test process, and for that it creates
 credentials (the bus's job: lib-zmq owns the credential store) and registers authorization before the platform starts
-(the auth module's job). Those steps are a :class:`MessageBusAdapter` and an :class:`AuthAdapter`.
+(the auth module's job). Those steps are a :class:`MessageBusProvider` and an :class:`AuthProvider`.
 
-Adapters are found through entry points: group ``volttrontesting.message_buses`` for buses and
-``volttrontesting.auth_modules`` for auth modules; the entry name is the adapter's ``name``, the value its class.
-volttron-testing's own ``zmq``, ``libauth`` and ``none`` (auth disabled) adapters are built in (:data:`BUILT_IN`);
-another bus or auth module registers its adapter from its own distribution. ``docs/source/adapters.rst`` explains how to write one, and why the zmq and
-lib-auth adapters live in volttron-testing.
+Providers are found through entry points: group ``volttrontesting.message_buses`` for buses and
+``volttrontesting.auth_modules`` for auth modules; the entry name is the provider's ``name``, the value its class.
+volttron-testing's own ``zmq``, ``libauth`` and ``none`` (auth disabled) providers are built in (:data:`BUILT_IN`);
+another bus or auth module registers its provider from its own distribution. ``docs/source/providers.rst`` explains how to write one, and why the zmq and
+lib-auth providers live in volttron-testing.
 
-This module uses the standard library only, and imports an adapter's module only when that adapter is asked for.
+This module uses the standard library only, and imports a provider's module only when that provider is asked for.
 """
 from __future__ import annotations
 
@@ -47,13 +47,13 @@ from importlib import metadata
 from pathlib import Path
 from typing import Protocol, Sequence, runtime_checkable
 
-__all__ = ["API_VERSION", "BUS_GROUP", "AUTH_GROUP", "BUS_ENV", "AUTH_ENV", "NO_AUTH", "AdapterError",
-           "MessageBusAdapter", "AuthAdapter", "registered", "available", "adapter_class", "distributions",
+__all__ = ["API_VERSION", "BUS_GROUP", "AUTH_GROUP", "BUS_ENV", "AUTH_ENV", "NO_AUTH", "ProviderError",
+           "MessageBusProvider", "AuthProvider", "registered", "available", "provider_class", "distributions",
            "selected_buses", "selected_auth", "auth_supports", "BUILT_IN"]
 
 API_VERSION = 1
-"""The adapter interface version, shared by both kinds. Raised when a method is added, removed or changes meaning; an
-adapter declaring another version is reported as incompatible instead of being used."""
+"""The provider interface version, shared by both kinds. Raised when a method is added, removed or changes meaning; an
+provider declaring another version is reported as incompatible instead of being used."""
 
 BUS_GROUP = "volttrontesting.message_buses"
 AUTH_GROUP = "volttrontesting.auth_modules"
@@ -65,15 +65,15 @@ AUTH_ENV = "VOLTTRON_TEST_AUTH"
 """The auth module the fixtures expect. Unset: the one available auth module."""
 
 NO_AUTH = "none"
-"""The auth adapter for platforms with ``auth-enabled = False``."""
+"""The auth provider for platforms with ``auth-enabled = False``."""
 
 
-class AdapterError(RuntimeError):
+class ProviderError(RuntimeError):
     pass
 
 
 @runtime_checkable
-class MessageBusAdapter(Protocol):
+class MessageBusProvider(Protocol):
     """The bus-specific steps of building agents in the test process. One instance per platform.
 
     Implementations need not import volttron-testing: the protocol is structural, so any class with these attributes
@@ -81,7 +81,7 @@ class MessageBusAdapter(Protocol):
     """
 
     api_version: int
-    """The :data:`API_VERSION` the adapter was written for."""
+    """The :data:`API_VERSION` the provider was written for."""
 
     name: str
     """The bus name: the platform config's ``messagebus`` value, and the entry point name."""
@@ -105,15 +105,15 @@ class MessageBusAdapter(Protocol):
     def core_builder(self) -> AbstractContextManager:
         """A context manager in which ``Agent(...)`` constructs this bus's agent core for this platform.
 
-        Core picks an agent's core builder from a process-wide cache (volttron-core#361), so the adapter installs its
+        Core picks an agent's core builder from a process-wide cache (volttron-core#361), so the provider installs its
         builder for the duration of the block and restores the previous state afterwards.
         """
 
 
 @runtime_checkable
-class AuthAdapter(Protocol):
+class AuthProvider(Protocol):
     """The auth-module-specific steps of registering agents. One instance per platform; structural like
-    :class:`MessageBusAdapter`."""
+    :class:`MessageBusProvider`."""
 
     api_version: int
     name: str
@@ -125,7 +125,7 @@ class AuthAdapter(Protocol):
     """Bus names this auth module works with; ``None`` for every bus. Fixtures skip other pairs."""
 
     enabled: bool
-    """Whether platforms run with ``auth-enabled = True``. False only for the ``none`` adapter."""
+    """Whether platforms run with ``auth-enabled = True``. False only for the ``none`` provider."""
 
     def write_authz(self, home: Path, identity: str, admin: bool = False) -> None:
         """Register the authorization of ``identity`` on disk before the platform starts, so the platform has it when
@@ -140,17 +140,17 @@ def _group(kind: str) -> str:
         return BUS_GROUP
     if kind == "auth":
         return AUTH_GROUP
-    raise ValueError(f"adapter kind must be 'bus' or 'auth', not {kind!r}")
+    raise ValueError(f"provider kind must be 'bus' or 'auth', not {kind!r}")
 
 
 BUILT_IN = {
-    "bus": {"zmq": "volttrontesting.adapters.zmq:ZmqAdapter"},
-    "auth": {"libauth": "volttrontesting.adapters.auth:LibAuthAdapter",
-             NO_AUTH: "volttrontesting.adapters.auth:NoAuthAdapter"},
+    "bus": {"zmq": "volttrontesting.providers.zmq:ZmqProvider"},
+    "auth": {"libauth": "volttrontesting.providers.auth:LibAuthProvider",
+             NO_AUTH: "volttrontesting.providers.auth:NoAuthProvider"},
 }
-"""volttron-testing's own adapters. They are listed here rather than as entry points so that they work however
+"""volttron-testing's own providers. They are listed here rather than as entry points so that they work however
 volttron-testing is on the path (an editable install with stale metadata, a checkout on ``PYTHONPATH``). An entry
-point with the same name replaces a built-in adapter, so a bus or auth module can take over its adapter later
+point with the same name replaces a built-in provider, so a bus or auth module can take over its provider later
 without a volttron-testing change."""
 
 
@@ -162,7 +162,7 @@ def _entry_points(kind: str) -> dict[str, metadata.EntryPoint]:
 
 
 def registered(kind: str) -> list[str]:
-    """Names of every registered adapter of a kind (``"bus"`` or ``"auth"``), installed or not."""
+    """Names of every registered provider of a kind (``"bus"`` or ``"auth"``), installed or not."""
     return sorted(_entry_points(kind))
 
 
@@ -178,23 +178,23 @@ def _installed(distribution: str) -> bool:
 def _load(kind: str, name: str) -> type:
     entry = _entry_points(kind).get(name)
     if entry is None:
-        raise AdapterError(f"no {kind} adapter registered as {name!r}; registered: "
+        raise ProviderError(f"no {kind} provider registered as {name!r}; registered: "
                            f"{', '.join(registered(kind)) or 'none'}")
     cls = entry.load()
     version = getattr(cls, "api_version", None)
     if version != API_VERSION:
-        raise AdapterError(f"the {kind} adapter {name!r} ({entry.value}) implements adapter API version {version}; "
+        raise ProviderError(f"the {kind} provider {name!r} ({entry.value}) implements provider API version {version}; "
                            f"volttron-testing needs {API_VERSION}")
     return cls
 
 
 def distributions(kind: str, name: str) -> tuple[str, ...]:
-    """The distributions that provide an adapter's bus or auth module, read without importing them."""
+    """The distributions that provide a provider's bus or auth module, read without importing them."""
     return tuple(_load(kind, name).distributions)
 
 
 def available(kind: str) -> list[str]:
-    """Registered, compatible adapters of a kind whose distributions are all installed. For ``"auth"`` this
+    """Registered, compatible providers of a kind whose distributions are all installed. For ``"auth"`` this
     excludes :data:`NO_AUTH`, which is always available."""
     names = []
     for name in registered(kind):
@@ -203,17 +203,17 @@ def available(kind: str) -> list[str]:
         try:
             if all(_installed(d) for d in distributions(kind, name)):
                 names.append(name)
-        except (AdapterError, ImportError):
+        except (ProviderError, ImportError):
             continue
     return names
 
 
-def adapter_class(kind: str, name: str) -> type:
-    """The adapter class for an available bus or auth module; a clear error naming the available ones otherwise."""
+def provider_class(kind: str, name: str) -> type:
+    """The provider class for an available bus or auth module; a clear error naming the available ones otherwise."""
     cls = _load(kind, name)
     missing = [d for d in cls.distributions if not _installed(d)]
     if missing:
-        raise AdapterError(f"{kind} adapter {name!r} needs {', '.join(missing)}, which is not installed; "
+        raise ProviderError(f"{kind} provider {name!r} needs {', '.join(missing)}, which is not installed; "
                            f"available: {', '.join(available(kind)) or 'none'}")
     return cls
 
@@ -229,7 +229,7 @@ def selected_buses(environ=None) -> list[str]:
         return available("bus")
     names = [n.strip() for n in value.split(",") if n.strip()]
     for name in names:
-        adapter_class("bus", name)
+        provider_class("bus", name)
     return names
 
 
@@ -243,17 +243,17 @@ def selected_auth(environ=None) -> str:
     value = (os.environ if environ is None else environ).get(AUTH_ENV, "").strip()
     names = available("auth")
     if value:
-        adapter_class("auth", value)
+        provider_class("auth", value)
         if names != [value]:
-            raise AdapterError(f"{AUTH_ENV}={value} but the installed auth modules are: {', '.join(names) or 'none'}")
+            raise ProviderError(f"{AUTH_ENV}={value} but the installed auth modules are: {', '.join(names) or 'none'}")
         return value
     if len(names) != 1:
-        raise AdapterError("platforms with auth enabled need exactly one installed auth module; found: "
+        raise ProviderError("platforms with auth enabled need exactly one installed auth module; found: "
                            f"{', '.join(names) or 'none'} (registered: {', '.join(registered('auth'))})")
     return names[0]
 
 
 def auth_supports(auth: str, bus: str) -> bool:
-    """Whether an auth module works with a bus, from the auth adapter's ``buses``."""
+    """Whether an auth module works with a bus, from the auth provider's ``buses``."""
     buses = _load("auth", auth).buses
     return buses is None or bus in buses
