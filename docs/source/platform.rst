@@ -12,7 +12,9 @@ real platform, without changing the test body.
     The agents run in the test process on a ``TestServer``. RPC calls between agents are routed, a configuration
     store delivers configs through core's own config subsystem, scheduled callbacks run on time, and the log holds
     every logger in the process. Protocol proxies are real processes. Creating this backend gevent-patches the test
-    process, as importing an agent does.
+    process as an agent's process is patched (``volttron.patching.monkey_patch()``: ``socket``, ``ssl``, ``os`` and
+    ``subprocess``). Threads stay real threads and ``time`` is not patched, so a test waits with ``gevent.sleep`` or
+    ``volttrontesting.waiting``, which let the agents run.
 
 ``cli``
     A real platform driven with ``vctl`` (``PlatformCLI``).

@@ -154,3 +154,16 @@ def test_point_operations_use_the_driver_exports(platform, probe_project):
     assert platform.get_point(topic) == 1
     with pytest.raises(RuntimeError, match="no such point"):
         platform.get_point("campus/building/device/missing")
+
+
+def test_the_in_process_backend_patches_as_an_agent_is_patched():
+    """Creating the backend applies volttron.patching's set, as an agent's process does: not time, not threads."""
+    import subprocess
+    import sys
+    code = ("from volttrontesting.platform_backends import TestServerPlatform\n"
+            "TestServerPlatform().shutdown()\n"
+            "from gevent import monkey\n"
+            "print(','.join(m for m in ('socket', 'ssl', 'os', 'subprocess', 'time', 'threading')"
+            " if monkey.is_module_patched(m)))\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out[-1] == "socket,ssl,os,subprocess"

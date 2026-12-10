@@ -207,19 +207,18 @@ class TestServerPlatform(_DriverPoints):
     """Agents run in the test process on a TestServer with RPC routing and a configuration store.
 
     Agents are built as vip_main builds them, with credentials for their identity and the path of their agent
-    config, on MockCoreBuilder cores. Creating one gevent-patches the test process, as importing an agent would. The log is every record logged in the process (all loggers, not only the
+    config, on MockCoreBuilder cores. Creating one gevent-patches the test process as an agent's process is
+    patched (``volttron.patching.monkey_patch()``). The log is every record logged in the process (all loggers, not only the
     agents'), from INFO, as a platform's volttron.log would hold.
     """
     __test__ = False
     backend = "testserver"
 
     def __init__(self, log_level: int = logging.INFO):
-        # Agents' modules gevent-patch the process when imported (volttron.client.commands patches everything).
-        # Patching first time inside a nested import swaps the lock the import machinery holds ("cannot release
-        # un-acquired lock"), so the process is patched here, before any agent module is imported.
-        from gevent import monkey
-        if not monkey.is_module_patched("threading"):
-            monkey.patch_all()
+        # Patched here, before any agent module is imported, as an agent's process is patched: patching for the first
+        # time inside a nested import swaps the lock the import machinery holds ("cannot release un-acquired lock").
+        from volttron.patching import monkey_patch
+        monkey_patch()
         from volttrontesting.server_mock import TestServer
         self.server = TestServer(route_rpc=True, run_schedules=True)
         self._factories: dict[str, Callable[[], Any]] = {}
@@ -328,17 +327,12 @@ def _mock_core_builder():
 
 def reset_protocol_proxies() -> None:
     """Stop every protocol proxy manager the process has started, and the proxies they launched, and forget them,
-    so the next test's interface starts fresh. The managers are a process-wide cache keyed by proxy type."""
+    so the next test's interface starts fresh (``GeventProtocolProxyManager.reset()``, lib-protocol-proxy#30)."""
     try:
-        from protocol_proxy.manager.base import ProtocolProxyManager
+        from protocol_proxy.manager.gevent import GeventProtocolProxyManager
     except ImportError:
         return
-    for manager in list(ProtocolProxyManager.managers.values()):
-        try:
-            manager.stop()
-        except Exception as e:
-            logging.getLogger(__name__).warning(f"stopping protocol proxy manager {manager}: {e}")
-    ProtocolProxyManager.managers.clear()
+    GeventProtocolProxyManager.reset()
 
 
 # ---------------------------------------------------------------------------------------------- real platforms
