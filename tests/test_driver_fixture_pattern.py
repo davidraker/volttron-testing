@@ -4,7 +4,8 @@ Test file to verify that driver testing pattern works with volttrontesting fixtu
 
 import json
 import tempfile
-import time
+
+import gevent
 from pathlib import Path
 
 import pytest
@@ -113,7 +114,7 @@ def driver_setup(volttron_instance):
     assert agent_uuid is not None
     
     # Wait for the agent to start and load configs
-    time.sleep(5)
+    gevent.sleep(5)
 
     # Build a test agent to interact with the driver
     ba = vi.build_agent(identity="test_agent")

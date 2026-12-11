@@ -170,7 +170,7 @@ def test_can_install_listener(volttron_instance: PlatformWrapper):
 
     auuid = vi.install_agent(agent_dir="volttron-listener", start=False)
     assert auuid is not None
-    time.sleep(1)
+    gevent.sleep(1)
     started = vi.start_agent(auuid)
 
     assert started
@@ -343,7 +343,7 @@ def test_can_install_multiple_listeners(volttron_instance):
                                                     vip_identity=identity)
             assert auuid
             uuids.append(auuid)
-            time.sleep(4)
+            gevent.sleep(4)
 
         for u in uuids:
             assert volttron_instance.is_agent_running(u)

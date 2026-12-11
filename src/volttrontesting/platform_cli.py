@@ -279,7 +279,7 @@ class PlatformCLI:
         while time.time() < deadline:
             if re.search(rf"\s{re.escape(vip_identity)}\s.*running", self.vctl("status")):
                 return
-            time.sleep(2)
+            sleep(2)
         raise PlatformError(f'{vip_identity} did not start:\n{self.vctl("status")}\n{self.log_tail()}')
 
     def store_config(self, identity: str, name: str, path: str | Path, csv: bool = False) -> None:

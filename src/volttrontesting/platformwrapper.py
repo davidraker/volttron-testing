@@ -21,6 +21,12 @@
 #
 # ===----------------------------------------------------------------------===
 # }}}
+# Agents built in the test process run as they would in their own process: patched as the server and agents are
+# patched (socket, ssl, os and subprocess), before anything else is imported. time is not patched, so this module
+# waits with gevent.sleep.
+from volttron.patching import monkey_patch
+
+monkey_patch()
 
 import configparser as configparser
 import logging
@@ -40,7 +46,6 @@ from typing import List, Optional, Union
 
 import gevent
 import gevent.subprocess as subprocess
-import grequests
 import psutil
 import yaml
 
@@ -1159,7 +1164,7 @@ class PlatformWrapper:
                 assert resultobj
                 self.logit(f"resultobj: {resultobj}")
             assert agent_uuid
-            time.sleep(5)
+            gevent.sleep(5)
             if start:
                 self.logit(f"We are running {agent_uuid}")
                 # call start after install for now. vctl install with start seem to have auth issues.
@@ -1198,7 +1203,7 @@ class PlatformWrapper:
                     # See https://githb.com/VOLTTRON/volttron/issues/2938
                     self.logit("Control connection did not exit")
                     break
-                time.sleep(0.5)
+                gevent.sleep(0.5)
             # See https://githb.com/VOLTTRON/volttron/issues/2938
             # if not disconnected:
             #     raise PlatformWrapperError("Control connection did not stop properly")
@@ -1225,7 +1230,7 @@ class PlatformWrapper:
 
             result = jsonapi.loads(res)
             # 776 TODO: Timing issue where check fails
-            time.sleep(3)
+            gevent.sleep(3)
             self.logit("Subprocess res is {}".format(res))
             assert 'running' in res
             pidpos = res.index('[') + 1
@@ -1390,7 +1395,7 @@ class PlatformWrapper:
             for agent_props in agent_list:
                 self.dynamic_agent.vip.rpc(CONTROL, 'remove_agent',
                                            agent_props['uuid']).get(timeout=10)
-                time.sleep(0.2)
+                gevent.sleep(0.2)
 
     def is_agent_running(self, agent_uuid):
         with with_os_environ(self.env):
@@ -1473,7 +1478,7 @@ class PlatformWrapper:
                 status_agent_status = status[0][2][1]
                 running = not isinstance(status_agent_status, int)
             retries += 1
-            time.sleep(timeout_seconds)
+            gevent.sleep(timeout_seconds)
         return running
 
     # def setup_federation(self, config_path):

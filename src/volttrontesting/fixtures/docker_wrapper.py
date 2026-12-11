@@ -9,6 +9,8 @@ except ImportError:
     HAS_DOCKER = False
 
 import time
+
+from volttrontesting.waiting import sleep
 import contextlib
 
 # Only allow this function if docker is available from the pip library.
@@ -100,7 +102,7 @@ if HAS_DOCKER:
             if time.time() > error_time:
                 invalid = True
                 break
-            time.sleep(0.1)
+            sleep(0.1)
             container.reload()
 
         return invalid
